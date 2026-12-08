@@ -22,5 +22,8 @@ test = ["pytest>=8"]
 where = ["src", "."]
 include = ["attuner", "attuner.*", "baselines", "baselines.*"]
 
+[tool.setuptools.package-data]
+"attuner.serving" = ["_sglang_bootstrap/sitecustomize.py"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
