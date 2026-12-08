@@ -4,6 +4,7 @@
   <a href="https://arxiv.org/abs/2609.36722"><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b?style=flat-square&amp;logo=arxiv&amp;logoColor=white" alt="Paper"></a>
   <a href="https://skycxh.github.io/attuner-project-page/"><img src="https://img.shields.io/badge/Project_Page-Website-0078D4?style=flat-square" alt="Project Page"></a>
   <a href="#原生推理部署vllm-与-sglang"><img src="https://img.shields.io/badge/Serving-vLLM_%26_SGLang-2ea44f?style=flat-square" alt="Native Serving"></a>
+  <a href="https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/?lang=zh"><img src="https://img.shields.io/badge/Blog-%E6%8A%80%E6%9C%AF%E5%8D%9A%E5%AE%A2-d97706?style=flat-square" alt="Technical Blog"></a>
   <a href="#引用"><img src="https://img.shields.io/badge/Citation-BibTeX-5B4B8A?style=flat-square" alt="Citation"></a>
 </p>
 
@@ -23,7 +24,7 @@ ATTUNER 仅训练轻量的查询投影（Query Projection）适配器来读取�
 
 ### News
 
-- **[2026-12]** 新增 **vLLM (>=0.34)** 与 **SGLang (>=1.0)** 零 Fork 原生推理部署支持（支持 Merged HF 与单引擎动态 PEFT LoRA、单核融合 Triton KV Scatter，在 L4 上实现最高 **9.5×** 8K TTFT 与 **1.68×** 端到端吞吐加速）。详见 [原生推理部署](#原生推理部署vllm-与-sglang) 与 [docs/SERVING.md](docs/SERVING.md)。
+- **[2026-12]** 新增 **vLLM (>=0.34)** 与 **SGLang (>=1.0)** 原生推理部署支持（支持 Merged HF 与单引擎动态 PEFT LoRA、单核融合 Triton KV Scatter，在 L4 上实现最高 **9.5×** 8K TTFT 与 **1.68×** 端到端吞吐加速）。详见 [原生推理部署](#原生推理部署vllm-与-sglang)、[docs/SERVING.md](docs/SERVING.md) 与 [技术博客](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/?lang=zh)。
 - **[2026-09]** 首次公开发布 ATTUNER 代码、复现指南与论文（[arXiv:2609.36722](https://arxiv.org/abs/2609.36722)）。
 
 ### Demo

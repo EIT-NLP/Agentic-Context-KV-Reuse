@@ -4,6 +4,7 @@
   <a href="https://arxiv.org/abs/2609.36722"><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b?style=flat-square&amp;logo=arxiv&amp;logoColor=white" alt="Paper"></a>
   <a href="https://skycxh.github.io/attuner-project-page/"><img src="https://img.shields.io/badge/Project_Page-Website-0078D4?style=flat-square" alt="Project Page"></a>
   <a href="#native-serving-vllm--sglang"><img src="https://img.shields.io/badge/Serving-vLLM_%26_SGLang-2ea44f?style=flat-square" alt="Native Serving"></a>
+  <a href="https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/"><img src="https://img.shields.io/badge/Blog-Serving_Deep_Dive-d97706?style=flat-square" alt="Technical Blog"></a>
   <a href="#citation"><img src="https://img.shields.io/badge/Citation-BibTeX-5B4B8A?style=flat-square" alt="Citation"></a>
 </p>
 
@@ -29,7 +30,7 @@ launchers and visualization code are not included.
 
 ### News
 
-- **[2026-12]** Added zero-fork native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Native Serving](#native-serving-vllm--sglang) and [docs/SERVING.md](docs/SERVING.md).
+- **[2026-12]** Added native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Native Serving](#native-serving-vllm--sglang), [docs/SERVING.md](docs/SERVING.md), and the [technical blog post](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
 - **[2026-09]** Initial release of ATTUNER code, reproducibility guide, and paper ([arXiv:2609.36722](https://arxiv.org/abs/2609.36722)).
 
 ### Demo

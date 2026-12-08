@@ -1,5 +1,7 @@
 # Native Serving Guide: vLLM (>=0.34), SGLang (>=1.0) & LMCache
 
+> For design background, systems profiling, ablations, and future outlook, see the companion [technical blog post (EN / 简体中文)](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
+
 ATTUNER adapts only online query projections (`q_proj` LoRA) while keeping
 offline artifact KV caches 100% frozen from the unmodified base model. This
 enables **zero-recomputation, zero-fork** integration into both **vLLM V1**
