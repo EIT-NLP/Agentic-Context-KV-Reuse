@@ -8,10 +8,6 @@
 
 <p align="center"><strong>Learn to read a frozen cache, without rewriting it.</strong></p>
 
-## News
-
-- **[2026-12]** Added **zero-fork native serving support for vLLM (>=0.34) and SGLang (>=1.0)** via `attuner.serving` (`AttunerPICConnector` & `AttunerPICRadixCache`), sharing an engine-agnostic `ArtifactKVStore` with a fused single-kernel Triton KV scatter (`5.15×–7.73×`), half-RAM token-first zero-copy pinned DMA, L1/L2 prefix cache synergy, and both Merged HF and Single-Engine PEFT LoRA modes. On `Qwen3-4B`, single-request 8K TTFT speeds up **`9.47×` (vLLM) / `9.49×` (SGLang; `29.01×` warm-L1)**, and full 6-dataset continuous-batching E2E throughput beats Full Attention **12/12** across both engines (**`1.67×` vLLM / `1.68×` SGLang** total on L4). See [Section 9](#9-native-serving-vllm-and-sglang) and [docs/SERVING.md](docs/SERVING.md).
-
 Attuner trains small query-projection adapters to read independently cached
 artifacts. The base model and stored artifact KV remain unchanged. One adapter
 per base model is trained on skills, documents and memory messages together.
@@ -24,6 +20,11 @@ Historical experiment launchers and visualization code are not included.
 ![Comparison of inference-time correction, cache-side training, and ATTUNER query-side adaptation](assets/overview.png)
 
 *ATTUNER adapts online queries while keeping independently constructed artifact KV unchanged.*
+
+### News
+
+- **[2026-12]** Added zero-fork native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Section 9](#9-native-serving-vllm-and-sglang) and [docs/SERVING.md](docs/SERVING.md).
+- **[2026-09]** Initial release of ATTUNER code, reproducibility guide, and paper ([arXiv:2609.36722](https://arxiv.org/abs/2609.36722)).
 
 ### Demo
 
