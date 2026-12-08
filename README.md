@@ -3,7 +3,12 @@
 <p align="center">
   <a href="https://arxiv.org/abs/2609.36722"><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b?style=flat-square&amp;logo=arxiv&amp;logoColor=white" alt="Paper"></a>
   <a href="https://skycxh.github.io/attuner-project-page/"><img src="https://img.shields.io/badge/Project_Page-Website-0078D4?style=flat-square" alt="Project Page"></a>
+  <a href="#native-serving-vllm--sglang"><img src="https://img.shields.io/badge/Serving-vLLM_%26_SGLang-2ea44f?style=flat-square" alt="Native Serving"></a>
   <a href="#citation"><img src="https://img.shields.io/badge/Citation-BibTeX-5B4B8A?style=flat-square" alt="Citation"></a>
+</p>
+
+<p align="center">
+  <b>English</b> | <a href="README_zh.md">简体中文</a>
 </p>
 
 <p align="center"><strong>Learn to read a frozen cache, without rewriting it.</strong></p>
@@ -13,9 +18,10 @@ artifacts. The base model and stored artifact KV remain unchanged. One adapter
 per base model is trained on skills, documents and memory messages together.
 
 This repository provides data preparation, Full/PIC/PIC-Pos evaluation,
-teacher-response collection, adapter training, evaluation after training, and
-six comparison methods. **Model weights and teacher responses are not included.**
-Historical experiment launchers and visualization code are not included.
+teacher-response collection, adapter training, evaluation after training, six
+comparison methods, and zero-fork native serving for vLLM and SGLang. **Model
+weights and teacher responses are not included.** Historical experiment
+launchers and visualization code are not included.
 
 ![Comparison of inference-time correction, cache-side training, and ATTUNER query-side adaptation](assets/overview.png)
 
@@ -23,7 +29,7 @@ Historical experiment launchers and visualization code are not included.
 
 ### News
 
-- **[2026-12]** Added zero-fork native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Section 9](#9-native-serving-vllm-and-sglang) and [docs/SERVING.md](docs/SERVING.md).
+- **[2026-12]** Added zero-fork native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Native Serving](#native-serving-vllm--sglang) and [docs/SERVING.md](docs/SERVING.md).
 - **[2026-09]** Initial release of ATTUNER code, reproducibility guide, and paper ([arXiv:2609.36722](https://arxiv.org/abs/2609.36722)).
 
 ### Demo
@@ -32,13 +38,98 @@ Full, PIC, and ATTUNER on a BigCodeBench task with Qwen3-4B, shown side by side 
 
 https://github.com/user-attachments/assets/44e28624-a433-4a57-90b7-b9684e0b13bd
 
-### Workflow
+---
+
+## Native Serving (vLLM & SGLang)
+
+ATTUNER plugs natively into stock **vLLM (>=0.34, V1 `KVConnectorBase_V1`)** and
+stock **SGLang (>=1.0, `UnifiedRadixCache` / `RadixCache`)** with **zero engine
+forking** and **0% artifact recomputation**. Both engines share the same
+engine-agnostic `ArtifactKVStore` (`src/attuner/serving/`), support both
+**Merged HF weights** (zero online LoRA overhead) and **Single-Engine Dynamic
+PEFT LoRA**, and combine three systems optimizations:
+
+- **Fused single-kernel Triton KV scatter** (`src/attuner/serving/triton_kv_kernels.py`): replaces 36-layer (vLLM) / 72-call (SGLang) Python loops with one fused Triton kernel (`5.15×–7.73×` scatter speedup on A100-40GB, `~1.29 TB/s` HBM2 at 8K, 100% bitwise equal to PyTorch reference, automatic PyTorch fallback).
+- **Half-RAM token-first zero-copy pinned DMA** (`src/attuner/serving/kv_store.py`): stores vLLM packed KV in `[T, L, H_kv, 2*D]` pinned RAM (50% host RAM savings vs dual raw+packed storage; any L1-skip or block-aligned slice stays contiguous and pinned) and preserves pinned DMA on SGLang.
+- **L1 GPU prefix cache + L2 PIC synergy**: preserves L1 GPU prefix hits (`enable_prefix_caching=True` on vLLM; `UnifiedRadixCache` on SGLang) and transfers only uncached suffixes from L2 pinned host RAM.
+
+### Quickstart
+
+Use a dedicated serving venv (so vLLM / SGLang PyTorch versions stay isolated
+from the training pins `torch==2.8.0` / `transformers==4.57.1`; see
+[docs/SERVING.md](docs/SERVING.md)), then export weights, build the offline KV
+store, and launch:
+
+```bash
+# 1. Export zero-overhead Merged HF weights and/or PEFT LoRA adapter
+python -m attuner.export \
+  --adapter "$ADAPTER" \
+  --base-model "$MODEL" \
+  --merged-out models/Qwen3-4B-Attuner-Merged \
+  --peft-out models/Qwen3-4B-Attuner-PEFT \
+  --overwrite
+
+# 2. Populate offline base-model artifact KV store (reused by both vLLM & SGLang)
+python -m attuner.serving.bench_paper_suite build-store \
+  --dataset musique \
+  --jsonl data/prepared/musique/test.jsonl \
+  --store-dir /tmp/attuner_pic_kv_store \
+  --base-model "$MODEL" \
+  --merged-model models/Qwen3-4B-Attuner-Merged
+
+# 3. Launch stock vLLM V1 with AttunerPICConnector (omit --exec to print command)
+python -m attuner.serving.serve vllm \
+  --base-model "$MODEL" \
+  --merged-model models/Qwen3-4B-Attuner-Merged \
+  --mode merged --kv-store-dir /tmp/attuner_pic_kv_store --max-memory-gb 32 --exec
+
+# 4. Launch stock SGLang 1.0 with AttunerPICRadixCache (reuses the exact same KV store)
+python -m attuner.serving.serve sglang \
+  --base-model "$MODEL" \
+  --merged-model models/Qwen3-4B-Attuner-Merged \
+  --mode merged --kv-store-dir /tmp/attuner_pic_kv_store --max-memory-gb 32 --exec
+```
+
+For Single-Engine PEFT LoRA mode (`--mode peft_lora`), custom prompt layout
+registration (`ArtifactKVStore.register_layout`), LMCache bridge commands, and
+unit test / microbenchmark commands, see [docs/SERVING.md](docs/SERVING.md).
+
+### Measured serving efficiency (`Qwen3-4B`, Merged)
+
+**Single-request 8K latency (NVIDIA L4 24GB, Warm-L2 pinned RAM / Cold-L1):**
+
+| Engine | Full TTFT | PIC + ATTUNER TTFT | TTFT Speedup | Decode TPOT | E2E (32 tok) |
+|---|---:|---:|---:|---:|---:|
+| **vLLM 0.34** | `1674.4 ms` | **`176.8 ms`** | **`9.47×`** | `38.0 ms/tok` *(0 overhead)* | **`2.10×`** |
+| **SGLang 1.0** | `1631.1 ms` | **`171.9 ms`** | **`9.49×`** *(Warm-L1 `56.2 ms` / **`29.01×`**)* | `37.6 ms/tok` *(0 overhead)* | **`2.08×`** |
+
+**Full 6-dataset continuous-batching E2E throughput (same NVIDIA L4 24GB, `n = 5,914`, `bs=0`, 100% RAM-resident; `Full` = full-recompute baseline with L1 prefix cache off, `PIC+ATTUNER` = L1+L2 synergy):**
+
+| Dataset (`n`) | `vLLM Full` | **`vLLM PIC+ATTUNER`** | **vLLM Speedup** | `SGLang Full` | **`SGLang PIC+ATTUNER`** | **SGLang Speedup** |
+|---|---:|---:|---:|---:|---:|---:|
+| **BigCodeBench** (`667`) | `1723.4 s` | **`825.9 s`** | **`2.09×`** | `1858.9 s` | **`776.9 s`** | **`2.39×`** |
+| **LogicBench** (`760`) | `1044.0 s` | **`521.6 s`** | **`2.00×`** | `1164.8 s` | **`524.0 s`** | **`2.22×`** |
+| **MuSiQue** (`2,417`) | `341.1 s` | **`172.7 s`** | **`1.98×`** | `351.0 s` | **`226.2 s`** | **`1.55×`** |
+| **CHAMP** (`223`) | `822.0 s` | **`568.0 s`** | **`1.45×`** | `755.0 s` | **`574.1 s`** | **`1.32×`** |
+| **MedCalc-Bench** (`1,100`) | `1267.5 s` | **`881.4 s`** | **`1.44×`** | `1447.3 s` | **`968.1 s`** | **`1.49×`** |
+| **TheoremQA** (`747`) | `754.5 s` | **`601.2 s`** | **`1.25×`** | `751.2 s` | **`701.6 s`** | **`1.07×`** |
+| **Total (`5,914` examples)** | **`5952.5 s`** | **`3570.8 s`** | **`1.67×`** | **`6328.1 s`** | **`3770.9 s`** | **`1.68×`** |
+
+On NVIDIA A100-SXM4-40GB, the same kernel and L1/L2 optimizations accelerate
+`vLLM PIC+ATTUNER` on full BigCodeBench (`n = 667`) from `350.0 s` (naive
+36-layer Python scatter, L1 off) to **`160.5 s`** (**`2.18×`** vs. unoptimized
+PIC; **`2.04×`** vs. A100 `vLLM Full` `326.7 s`), and achieve **`13.81 s`** on
+RAM-resident MuSiQue Shard 0 (`n = 805`). See [docs/SERVING.md](docs/SERVING.md)
+for full microbenchmarks and ablations.
+
+---
+
+### Paper Reproduction Workflow
 
 1. [Install the environment](#1-install) and [prepare models and datasets](#2-download-base-models-and-prepare-datasets).
 2. [Evaluate Full, PIC and PIC-Pos](#3-evaluate-full-pic-and-pic-pos) as references.
 3. [Collect teacher responses](#4-collect-full-teacher-responses), [train ATTUNER](#5-train-attuner), and [evaluate the adapter](#6-evaluate-after-training).
 4. [Run comparison methods](#7-other-baselines) and [measure efficiency separately](#8-measure-efficiency-separately).
-5. [Serve natively with vLLM or SGLang](#9-native-serving-vllm-and-sglang) for zero-recomputation production inference.
 
 ## 1. Install
 
@@ -311,88 +402,6 @@ Each method/dataset directory contains `timings.jsonl` and `summary.json`.
 Speedup uses the Full median divided by the method median on matched examples
 from the same timing run. These are timings of our common Qwen3 ports, not of
 the upstream projects' original serving engines.
-
-## 9. Native serving (vLLM and SGLang)
-
-ATTUNER plugs natively into stock **vLLM (>=0.34, V1 `KVConnectorBase_V1`)** and
-stock **SGLang (>=1.0, `UnifiedRadixCache` / `RadixCache`)** with **zero engine
-forking** and **0% artifact recomputation**. Both engines share the same
-engine-agnostic `ArtifactKVStore` (`src/attuner/serving/`), support both
-**Merged HF weights** (zero online LoRA overhead) and **Single-Engine Dynamic
-PEFT LoRA**, and combine three systems optimizations:
-
-- **Fused single-kernel Triton KV scatter** (`src/attuner/serving/triton_kv_kernels.py`): replaces 36-layer (vLLM) / 72-call (SGLang) Python loops with one fused Triton kernel (`5.15×–7.73×` scatter speedup on A100-40GB, `~1.29 TB/s` HBM2 at 8K, 100% bitwise equal to PyTorch reference, automatic PyTorch fallback).
-- **Half-RAM token-first zero-copy pinned DMA** (`src/attuner/serving/kv_store.py`): stores vLLM packed KV in `[T, L, H_kv, 2*D]` pinned RAM (50% host RAM savings vs dual raw+packed storage; any L1-skip or block-aligned slice stays contiguous and pinned) and skips whole cached spans on SGLang.
-- **L1 GPU prefix cache + L2 PIC synergy**: preserves L1 GPU prefix hits (`enable_prefix_caching=True` on vLLM; `UnifiedRadixCache` on SGLang) and transfers only uncached suffixes from L2 pinned host RAM.
-
-### Quickstart
-
-Use a dedicated serving venv (so vLLM / SGLang PyTorch versions stay isolated
-from the training pins `torch==2.8.0` / `transformers==4.57.1`; see
-[docs/SERVING.md](docs/SERVING.md)), then export weights, build the offline KV
-store, and launch:
-
-```bash
-# 1. Export zero-overhead Merged HF weights and/or PEFT LoRA adapter
-python -m attuner.export \
-  --adapter "$ADAPTER" \
-  --base-model "$MODEL" \
-  --merged-out models/Qwen3-4B-Attuner-Merged \
-  --peft-out models/Qwen3-4B-Attuner-PEFT \
-  --overwrite
-
-# 2. Populate offline base-model artifact KV store (reused by both vLLM & SGLang)
-python -m attuner.serving.bench_paper_suite build-store \
-  --dataset musique \
-  --jsonl data/prepared/musique/test.jsonl \
-  --store-dir /tmp/attuner_pic_kv_store \
-  --base-model "$MODEL" \
-  --merged-model models/Qwen3-4B-Attuner-Merged
-
-# 3. Launch stock vLLM V1 with AttunerPICConnector (omit --exec to print command)
-python -m attuner.serving.serve vllm \
-  --base-model "$MODEL" \
-  --merged-model models/Qwen3-4B-Attuner-Merged \
-  --mode merged --kv-store-dir /tmp/attuner_pic_kv_store --max-memory-gb 32 --exec
-
-# 4. Launch stock SGLang 1.0 with AttunerPICRadixCache (reuses the exact same KV store)
-python -m attuner.serving.serve sglang \
-  --base-model "$MODEL" \
-  --merged-model models/Qwen3-4B-Attuner-Merged \
-  --mode merged --kv-store-dir /tmp/attuner_pic_kv_store --max-memory-gb 32 --exec
-```
-
-For Single-Engine PEFT LoRA mode (`--mode peft_lora`), custom prompt layout
-registration (`ArtifactKVStore.register_layout`), LMCache bridge commands, and
-unit test / microbenchmark commands, see [docs/SERVING.md](docs/SERVING.md).
-
-### Measured serving efficiency (`Qwen3-4B`, Merged)
-
-**Single-request 8K latency (NVIDIA L4 24GB, Warm-L2 pinned RAM / Cold-L1):**
-
-| Engine | Full TTFT | PIC + ATTUNER TTFT | TTFT Speedup | Decode TPOT | E2E (32 tok) |
-|---|---:|---:|---:|---:|---:|
-| **vLLM 0.34** | `1674.4 ms` | **`176.8 ms`** | **`9.47×`** | `38.0 ms/tok` *(0 overhead)* | **`2.10×`** |
-| **SGLang 1.0** | `1631.1 ms` | **`171.9 ms`** | **`9.49×`** *(Warm-L1 `56.2 ms` / **`29.01×`**)* | `37.6 ms/tok` *(0 overhead)* | **`2.08×`** |
-
-**Full 6-dataset continuous-batching E2E throughput (same NVIDIA L4 24GB, `n = 5,914`, `bs=0`, 100% RAM-resident; `Full` = full-recompute baseline with L1 prefix cache off, `PIC+ATTUNER` = L1+L2 synergy):**
-
-| Dataset (`n`) | `vLLM Full` | **`vLLM PIC+ATTUNER`** | **vLLM Speedup** | `SGLang Full` | **`SGLang PIC+ATTUNER`** | **SGLang Speedup** |
-|---|---:|---:|---:|---:|---:|---:|
-| **BigCodeBench** (`667`) | `1723.4 s` | **`825.9 s`** | **`2.09×`** | `1858.9 s` | **`776.9 s`** | **`2.39×`** |
-| **LogicBench** (`760`) | `1044.0 s` | **`521.6 s`** | **`2.00×`** | `1164.8 s` | **`524.0 s`** | **`2.22×`** |
-| **MuSiQue** (`2,417`) | `341.1 s` | **`172.7 s`** | **`1.98×`** | `351.0 s` | **`226.2 s`** | **`1.55×`** |
-| **CHAMP** (`223`) | `822.0 s` | **`568.0 s`** | **`1.45×`** | `755.0 s` | **`574.1 s`** | **`1.32×`** |
-| **MedCalc-Bench** (`1,100`) | `1267.5 s` | **`881.4 s`** | **`1.44×`** | `1447.3 s` | **`968.1 s`** | **`1.49×`** |
-| **TheoremQA** (`747`) | `754.5 s` | **`601.2 s`** | **`1.25×`** | `751.2 s` | **`701.6 s`** | **`1.07×`** |
-| **Total (`5,914` examples)** | **`5952.5 s`** | **`3570.8 s`** | **`1.67×`** | **`6328.1 s`** | **`3770.9 s`** | **`1.68×`** |
-
-On NVIDIA A100-SXM4-40GB, the same kernel and L1/L2 optimizations accelerate
-`vLLM PIC+ATTUNER` on full BigCodeBench (`n = 667`) from `350.0 s` (naive
-36-layer Python scatter, L1 off) to **`160.5 s`** (**`2.18×`** vs. unoptimized
-PIC; **`2.04×`** vs. A100 `vLLM Full` `326.7 s`), and achieve **`13.81 s`** on
-RAM-resident MuSiQue Shard 0 (`n = 805`). See [docs/SERVING.md](docs/SERVING.md)
-for full microbenchmarks and ablations.
 
 ## Sources and license
 
