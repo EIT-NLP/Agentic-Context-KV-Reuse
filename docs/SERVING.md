@@ -1,5 +1,7 @@
 # Native Serving Guide: vLLM (>=0.34), SGLang (>=1.0) & LMCache
 
+<p><b>English</b> | <a href="SERVING_zh.md">简体中文</a></p>
+
 > For design background, systems profiling, ablations, and future outlook, see our [blog (EN / 简体中文)](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
 
 ATTUNER adapts only online query projections (`q_proj` LoRA) while keeping

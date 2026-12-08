@@ -24,7 +24,7 @@ ATTUNER 仅训练轻量的查询投影（Query Projection）适配器来读取�
 
 ### News
 
-- **[2026-12]** 新增 **vLLM (>=0.34)** 与 **SGLang (>=1.0)** 原生推理部署支持（支持 Merged HF 与单引擎动态 PEFT LoRA、单核融合 Triton KV Scatter，在 L4 上实现最高 **9.5×** 8K TTFT 与 **1.68×** 端到端吞吐加速）。详见 [原生推理部署](#原生推理部署vllm-与-sglang)、[docs/SERVING.md](docs/SERVING.md) 与 [博客](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/?lang=zh)。
+- **[2026-12]** 新增 **vLLM (>=0.34)** 与 **SGLang (>=1.0)** 原生推理部署支持（支持 Merged HF 与单引擎动态 PEFT LoRA、单核融合 Triton KV Scatter，在 L4 上实现最高 **9.5×** 8K TTFT 与 **1.68×** 端到端吞吐加速）。详见 [原生推理部署](#原生推理部署vllm-与-sglang)、[docs/SERVING_zh.md](docs/SERVING_zh.md) 与 [博客](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/?lang=zh)。
 - **[2026-09]** 首次公开发布 ATTUNER 代码、复现指南与论文（[arXiv:2609.36722](https://arxiv.org/abs/2609.36722)）。
 
 ### Demo
@@ -45,7 +45,7 @@ ATTUNER 原生接入官方 **vLLM（>=0.34，V1 `KVConnectorBase_V1`）** 与 **
 
 ### 快速上手
 
-请使用独立的 serving 虚拟环境（避免 vLLM / SGLang 所需的 PyTorch 版本与训练环境锁定的 `torch==2.8.0` / `transformers==4.57.1` 冲突，安装命令见 [docs/SERVING.md](docs/SERVING.md)），然后按以下步骤导出权重、构建离线 KV 库并启动服务：
+请使用独立的 serving 虚拟环境（避免 vLLM / SGLang 所需的 PyTorch 版本与训练环境锁定的 `torch==2.8.0` / `transformers==4.57.1` 冲突，安装命令见 [docs/SERVING_zh.md](docs/SERVING_zh.md)），然后按以下步骤导出权重、构建离线 KV 库并启动服务：
 
 ```bash
 # 1. 导出零开销 Merged HF 权重与/或标准 PEFT LoRA 适配器
@@ -77,7 +77,7 @@ python -m attuner.serving.serve sglang \
   --mode merged --kv-store-dir /tmp/attuner_pic_kv_store --max-memory-gb 32 --exec
 ```
 
-关于单引擎动态 PEFT LoRA 模式（`--mode peft_lora`）、自定义 Prompt 布局注册（`ArtifactKVStore.register_layout`）、LMCache 桥接命令及单元测试 / 微基准命令，详见 [docs/SERVING.md](docs/SERVING.md)。
+关于单引擎动态 PEFT LoRA 模式（`--mode peft_lora`）、自定义 Prompt 布局注册（`ArtifactKVStore.register_layout`）、LMCache 桥接命令及单元测试 / 微基准命令，详见 [docs/SERVING_zh.md](docs/SERVING_zh.md)。
 
 ### 实测推理效率（`Qwen3-4B`，Merged）
 
@@ -100,7 +100,7 @@ python -m attuner.serving.serve sglang \
 | **TheoremQA** (`747`) | `754.5 s` | **`601.2 s`** | **`1.25×`** | `751.2 s` | **`701.6 s`** | **`1.07×`** |
 | **总计（`5,914` 条）** | **`5952.5 s`** | **`3570.8 s`** | **`1.67×`** | **`6328.1 s`** | **`3770.9 s`** | **`1.68×`** |
 
-在 NVIDIA A100-SXM4-40GB 上，同一套内核与 L1/L2 优化将完整 BigCodeBench（`n = 667`）上的 `vLLM PIC+ATTUNER` 耗时从 `350.0 s`（朴素 36 层 Python 循环，关闭 L1）降至 **`160.5 s`**（相比未优化 PIC 提速 **`2.18×`**；相比 A100 `vLLM Full` `326.7 s` 提速 **`2.04×`**），并在全内存驻留的 MuSiQue Shard 0（`n = 805`）上仅需 **`13.81 s`**。完整微基准与消融数据见 [docs/SERVING.md](docs/SERVING.md)。
+在 NVIDIA A100-SXM4-40GB 上，同一套内核与 L1/L2 优化将完整 BigCodeBench（`n = 667`）上的 `vLLM PIC+ATTUNER` 耗时从 `350.0 s`（朴素 36 层 Python 循环，关闭 L1）降至 **`160.5 s`**（相比未优化 PIC 提速 **`2.18×`**；相比 A100 `vLLM Full` `326.7 s` 提速 **`2.04×`**），并在全内存驻留的 MuSiQue Shard 0（`n = 805`）上仅需 **`13.81 s`**。完整微基准与消融数据见 [docs/SERVING_zh.md](docs/SERVING_zh.md)。
 
 ---
 
