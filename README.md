@@ -30,8 +30,8 @@ launchers and visualization code are not included.
 
 ### News
 
-- **[2026-12]** Added native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Native Serving](#native-serving-vllm--sglang), [docs/SERVING.md](docs/SERVING.md), and our [blog](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
-- **[2026-09]** Initial release of ATTUNER code, reproducibility guide, and paper ([arXiv:2609.36722](https://arxiv.org/abs/2609.36722)).
+- 🔥 **[2026-12]** Added native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Native Serving](#native-serving-vllm--sglang), [docs/SERVING.md](docs/SERVING.md), and our [blog](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
+- 🎉 **[2026-09]** Initial release of ATTUNER code, reproducibility guide, and paper ([arXiv:2609.36722](https://arxiv.org/abs/2609.36722)).
 
 ### Demo
 
@@ -92,36 +92,10 @@ python -m attuner.serving.serve sglang \
 ```
 
 For Single-Engine PEFT LoRA mode (`--mode peft_lora`), custom prompt layout
-registration (`ArtifactKVStore.register_layout`), LMCache bridge commands, and
-unit test / microbenchmark commands, see [docs/SERVING.md](docs/SERVING.md).
-
-### Measured serving efficiency (`Qwen3-4B`, Merged)
-
-**Single-request 8K latency (NVIDIA L4 24GB, Warm-L2 pinned RAM / Cold-L1):**
-
-| Engine | Full TTFT | PIC + ATTUNER TTFT | TTFT Speedup | Decode TPOT | E2E (32 tok) |
-|---|---:|---:|---:|---:|---:|
-| **vLLM 0.34** | `1674.4 ms` | **`176.8 ms`** | **`9.47×`** | `38.0 ms/tok` *(0 overhead)* | **`2.10×`** |
-| **SGLang 1.0** | `1631.1 ms` | **`171.9 ms`** | **`9.49×`** *(Warm-L1 `56.2 ms` / **`29.01×`**)* | `37.6 ms/tok` *(0 overhead)* | **`2.08×`** |
-
-**Full 6-dataset continuous-batching E2E throughput (same NVIDIA L4 24GB, `n = 5,914`, `bs=0`, 100% RAM-resident; `Full` = full-recompute baseline with L1 prefix cache off, `PIC+ATTUNER` = L1+L2 synergy):**
-
-| Dataset (`n`) | `vLLM Full` | **`vLLM PIC+ATTUNER`** | **vLLM Speedup** | `SGLang Full` | **`SGLang PIC+ATTUNER`** | **SGLang Speedup** |
-|---|---:|---:|---:|---:|---:|---:|
-| **BigCodeBench** (`667`) | `1723.4 s` | **`825.9 s`** | **`2.09×`** | `1858.9 s` | **`776.9 s`** | **`2.39×`** |
-| **LogicBench** (`760`) | `1044.0 s` | **`521.6 s`** | **`2.00×`** | `1164.8 s` | **`524.0 s`** | **`2.22×`** |
-| **MuSiQue** (`2,417`) | `341.1 s` | **`172.7 s`** | **`1.98×`** | `351.0 s` | **`226.2 s`** | **`1.55×`** |
-| **CHAMP** (`223`) | `822.0 s` | **`568.0 s`** | **`1.45×`** | `755.0 s` | **`574.1 s`** | **`1.32×`** |
-| **MedCalc-Bench** (`1,100`) | `1267.5 s` | **`881.4 s`** | **`1.44×`** | `1447.3 s` | **`968.1 s`** | **`1.49×`** |
-| **TheoremQA** (`747`) | `754.5 s` | **`601.2 s`** | **`1.25×`** | `751.2 s` | **`701.6 s`** | **`1.07×`** |
-| **Total (`5,914` examples)** | **`5952.5 s`** | **`3570.8 s`** | **`1.67×`** | **`6328.1 s`** | **`3770.9 s`** | **`1.68×`** |
-
-On NVIDIA A100-SXM4-40GB, the same kernel and L1/L2 optimizations accelerate
-`vLLM PIC+ATTUNER` on full BigCodeBench (`n = 667`) from `350.0 s` (naive
-36-layer Python scatter, L1 off) to **`160.5 s`** (**`2.18×`** vs. unoptimized
-PIC; **`2.04×`** vs. A100 `vLLM Full` `326.7 s`), and achieve **`13.81 s`** on
-RAM-resident MuSiQue Shard 0 (`n = 805`). See [docs/SERVING.md](docs/SERVING.md)
-for full microbenchmarks and ablations.
+registration (`ArtifactKVStore.register_layout`), LMCache bridge commands,
+measured serving benchmarks, and unit test commands, see
+[docs/SERVING.md](docs/SERVING.md) and our
+[blog](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
 
 ---
 
